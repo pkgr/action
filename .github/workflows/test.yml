@@ -75,7 +75,7 @@ jobs:
         run: |
           test -f '${{ steps.package.outputs.package_path }}'
           case '${{ matrix.language }}' in
-            ruby) expected='ruby 3.3.10' ;;
+            ruby) expected='ruby 3.4.13' ;;
             node) expected='node 24.13.0' ;;
             python) expected='python 3.10.8' ;;
           esac

@@ -14,9 +14,9 @@ function directoryWith(...files) {
 }
 
 test('the key changes only when the set of archives changes', () => {
-  const one = directoryWith('ruby-3.3.10-abc.tgz');
-  const same = directoryWith('ruby-3.3.10-abc.tgz', '.partial.123');
-  const more = directoryWith('ruby-3.3.10-abc.tgz', 'python-3.10.8-def.tgz');
+  const one = directoryWith('ruby-3.4.13-abc.tgz');
+  const same = directoryWith('ruby-3.4.13-abc.tgz', '.partial.123');
+  const more = directoryWith('ruby-3.4.13-abc.tgz', 'python-3.10.8-def.tgz');
 
   assert.equal(cacheKey(options, one), cacheKey(options, same));
   assert.notEqual(cacheKey(options, one), cacheKey(options, more));
