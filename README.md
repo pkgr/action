@@ -27,11 +27,9 @@ jobs:
           - debian:10
           - debian:11
           - debian:12
-          - ubuntu:20.04
           - ubuntu:22.04
           - ubuntu:24.04
           - el:7
-          - el:8
           - el:9
           - sles:15
     steps:
@@ -69,11 +67,9 @@ jobs:
           - debian:10
           - debian:11
           - debian:12
-          - ubuntu:20.04
           - ubuntu:22.04
           - ubuntu:24.04
           - el:7
-          - el:8
           - el:9
           - sles:15
     steps:
