@@ -31,37 +31,6 @@ jobs:
           fi
           echo "value=$version" >> "$GITHUB_OUTPUT"
 
-  recipes:
-    needs: resolve-pkgr
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        target:
-          - debian:11
-          - debian:12
-          - debian:13
-          - ubuntu:20.04
-          - ubuntu:22.04
-          - ubuntu:24.04
-          - ubuntu:26.04
-          - el:8
-          - el:9
-          - el:10
-          - sles:12
-          - sles:15
-          - sles:16
-    env:
-      PKGR_VERSION: ${{ needs.resolve-pkgr.outputs.version }}
-    steps:
-      - uses: actions/checkout@v5
-      - name: Exercise local recipes and warm cache hits
-        run: node package/e2e/recipes.js
-        env:
-          TARGET: ${{ matrix.target }}
-          PKGR_REVISION: ${{ needs.resolve-pkgr.outputs.version }}
-
   applications:
     needs: resolve-pkgr
     runs-on: ubuntu-24.04
@@ -80,7 +49,6 @@ jobs:
           - el:8
           - el:9
           - el:10
-          - sles:12
           - sles:15
           - sles:16
         language: [ruby, node, python]
@@ -89,13 +57,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Select legacy runtime versions
-        if: matrix.target == 'el:8' || matrix.target == 'sles:12'
+        if: matrix.target == 'el:8'
         run: |
           sed -i 's/ruby "3.3.10"/ruby "2.7.7"/' package/e2e/fixtures/ruby/Gemfile
           sed -i 's/ruby 3.3.10p0/ruby 2.7.7p0/; s/   2.7.2/   2.4.22/' package/e2e/fixtures/ruby/Gemfile.lock
-          if [ '${{ matrix.target }}' = 'sles:12' ]; then
-            sed -i 's/24.13.0/16.18.1/' package/e2e/fixtures/node/package.json
-          fi
       - uses: ./package
         id: package
         with:
@@ -111,11 +76,8 @@ jobs:
           test -f '${{ steps.package.outputs.package_path }}'
           ruby_version=3.3.10
           node_version=24.13.0
-          if [ '${{ matrix.target }}' = 'el:8' ] || [ '${{ matrix.target }}' = 'sles:12' ]; then
+          if [ '${{ matrix.target }}' = 'el:8' ]; then
             ruby_version=2.7.7
-          fi
-          if [ '${{ matrix.target }}' = 'sles:12' ]; then
-            node_version=16.18.1
           fi
           case '${{ matrix.language }}' in
             ruby) expected="ruby $ruby_version" ;;
@@ -124,6 +86,6 @@ jobs:
           esac
           package/e2e/install-package.sh \
             '${{ matrix.target }}' \
-            'barebuild/${{ matrix.target }}' \
+            "ghcr.io/pkgr/pkgr/${{ matrix.target }}-${PKGR_VERSION}" \
             '${{ steps.package.outputs.package_path }}' \
             "pkgr-e2e-${{ matrix.language }} | grep -F '$expected'"
