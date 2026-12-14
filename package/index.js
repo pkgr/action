@@ -3,8 +3,7 @@ const exec = require('@actions/exec');
 const cache = require('@actions/cache');
 const fs = require('fs');
 const path = require('path');
-const { BuildcurlServer } = require('./buildcurl-server');
-const { withInternalBuildcurlUrl } = require('./environment');
+const toolchainCache = require('./toolchain-cache');
 
 async function capture(command, args, options = {}) {
   let stdout = '';
@@ -19,15 +18,37 @@ async function capture(command, args, options = {}) {
   return stdout.trim();
 }
 
+// The packaging container writes as root.
+async function takeOwnership(directory) {
+  try {
+    await exec.exec('sudo', ['chown', '-R', `${process.env.USER}:${process.env.USER}`, directory]);
+  } catch (error) {
+    core.warning(`Failed to fix permissions of ${directory}: ${error.message}`);
+  }
+}
+
+async function saveToolchainCache(directory, options, restoredKey, startedAt) {
+  if (!fs.existsSync(directory)) return;
+  await takeOwnership(directory);
+  toolchainCache.pruneUnused(directory, startedAt);
+  if (toolchainCache.archives(directory).length === 0) return;
+
+  const key = toolchainCache.cacheKey(options, directory);
+  if (key === restoredKey) return;
+  try {
+    const cacheId = await cache.saveCache([directory], key);
+    if (cacheId === -1) core.warning('Toolchain cache was not saved');
+    else core.info(`Saved toolchain cache: ${key}`);
+  } catch (error) {
+    core.warning(`Unable to save toolchain cache: ${error.message}`);
+  }
+}
+
 async function saveApplicationCache(appCachePath, cacheKey) {
   if (!cacheKey || !fs.existsSync(appCachePath)) return;
 
   core.info('Fixing application cache permissions');
-  try {
-    await exec.exec('sudo', ['chown', '-R', `${process.env.USER}:${process.env.USER}`, appCachePath]);
-  } catch (error) {
-    core.warning(`Failed to fix application cache permissions: ${error.message}`);
-  }
+  await takeOwnership(appCachePath);
 
   core.info(`Saving application cache with key: ${cacheKey}`);
   try {
@@ -43,7 +64,9 @@ async function run() {
   const workspace = '/tmp/pkgr';
   const appCachePath = `${workspace}/cache/app`;
   const toolchainCachePath = `${workspace}/cache/toolchains`;
-  let buildcurlServer;
+  const startedAt = Date.now();
+  let toolchainCacheOptions;
+  let restoredToolchainKey;
   let applicationCacheKey;
   let packageSucceeded = false;
 
@@ -101,38 +124,31 @@ async function run() {
     );
     core.info(applicationCacheHit ? `Application cache hit: ${applicationCacheHit}` : 'Application cache miss');
 
-    buildcurlServer = new BuildcurlServer({
-      image: imageId,
-      imageId,
-      architecture,
-      target: target.replace('/', ':'),
-      cachePrefix,
-      cacheRoot: toolchainCachePath,
-      cache,
-      core
-    });
-    core.saveState('BUILDCURL_SESSION', buildcurlServer.sessionId);
-    const buildcurlUrl = await buildcurlServer.start();
-    const buildEnvironment = withInternalBuildcurlUrl(userEnvironment, buildcurlUrl);
+    toolchainCacheOptions = { cachePrefix, codename };
+    const toolchainPrefix = toolchainCache.restorePrefix(toolchainCacheOptions);
+    try {
+      restoredToolchainKey = await cache.restoreCache([toolchainCachePath], toolchainPrefix, [toolchainPrefix]);
+    } catch (error) {
+      core.warning(`Unable to restore toolchain cache: ${error.message}`);
+    }
+    core.info(restoredToolchainKey ? `Toolchain cache hit: ${restoredToolchainKey}` : 'Toolchain cache miss');
 
     core.info(`Packaging ${name} version ${version} for ${target}`);
     const dockerArgs = [
       'run',
       '--rm',
       '--platform', 'linux/amd64',
-      '--network', 'host',
-      '--add-host', 'buildcurl.com:127.0.0.1',
-      '--add-host', 'barebuild.com:127.0.0.1',
       '-v', `${path.resolve(appPath)}:/pkgr/app`,
       '-v', `${appCachePath}:/pkgr/cache`,
+      '-v', `${toolchainCachePath}:/pkgr/toolchains`,
       '-v', `${workspace}/output:/pkgr/output`,
       imageId,
       '--name', name,
       '--version', version,
       '--iteration', iteration,
-      '--env', buildEnvironment,
       `--debug=${debug}`
     ];
+    if (userEnvironment.trim()) dockerArgs.push('--env', userEnvironment);
 
     await exec.exec('docker', dockerArgs);
 
@@ -151,17 +167,8 @@ async function run() {
   } catch (error) {
     core.setFailed(error.message);
   } finally {
-    if (buildcurlServer) {
-      try {
-        await buildcurlServer.close();
-      } catch (error) {
-        core.warning(`Unable to stop the local buildcurl server: ${error.message}`);
-      }
-      try {
-        await buildcurlServer.saveCaches();
-      } catch (error) {
-        core.warning(`Unable to save toolchain caches: ${error.message}`);
-      }
+    if (toolchainCacheOptions) {
+      await saveToolchainCache(toolchainCachePath, toolchainCacheOptions, restoredToolchainKey, startedAt);
     }
     if (packageSucceeded) await saveApplicationCache(appCachePath, applicationCacheKey);
   }
@@ -169,4 +176,4 @@ async function run() {
 
 run();
 
-module.exports = { capture, saveApplicationCache };
+module.exports = { capture, saveApplicationCache, saveToolchainCache };

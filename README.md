@@ -2,9 +2,9 @@
 
 GitHub Action for packaging apps as DEB or RPM. Should be used as a replacement for [Packager.io](https://packager.io) hosted service.
 
-The package action builds missing Ruby, Node, and Python toolchains locally. It caches each toolchain independently from the application build cache. No hosted `buildcurl.com` or `barebuild.com` compiler is required.
+The packaging image compiles missing Ruby, Node, and Python runtimes itself, while it packages the application. The action caches those runtimes apart from the application build cache. No hosted `buildcurl.com` or `barebuild.com` compiler is required, and neither is host networking.
 
-Local toolchain builds require a Linux AMD64 Docker runner with host networking. GitHub-hosted Ubuntu runners and conventional Linux Docker hosts are supported. Docker Desktop and restricted or rootless Docker daemons are not supported.
+This version of the action needs pkgr images that carry their own compiler. If you pin `pkgr_version`, pin a pkgr commit that includes it.
 
 ## Usage
 
@@ -33,7 +33,6 @@ jobs:
           - el:7
           - el:8
           - el:9
-          - sles:12
           - sles:15
     steps:
       - uses: actions/checkout@v4
@@ -76,7 +75,6 @@ jobs:
           - el:7
           - el:8
           - el:9
-          - sles:12
           - sles:15
     steps:
       - uses: actions/checkout@v4

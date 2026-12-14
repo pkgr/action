@@ -49,20 +49,6 @@ jobs:
       - name: Verify generated action bundle
         run: git diff --exit-code -- package/dist
 
-  recipes:
-    needs: [resolve-pkgr, unit]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    env:
-      PKGR_VERSION: ${{ needs.resolve-pkgr.outputs.version }}
-    steps:
-      - uses: actions/checkout@v5
-      - name: Exercise local recipes and warm cache hits
-        run: node package/e2e/recipes.js
-        env:
-          TARGET: ubuntu:24.04
-          PKGR_REVISION: ${{ needs.resolve-pkgr.outputs.version }}
-
   applications:
     needs: [resolve-pkgr, unit]
     runs-on: ubuntu-24.04
@@ -95,6 +81,6 @@ jobs:
           esac
           package/e2e/install-package.sh \
             ubuntu:24.04 \
-            'barebuild/ubuntu:24.04' \
+            "ghcr.io/pkgr/pkgr/ubuntu:24.04-${PKGR_VERSION}" \
             '${{ steps.package.outputs.package_path }}' \
             "pkgr-e2e-${{ matrix.language }} | grep -F '$expected'"
