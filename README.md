@@ -6,6 +6,8 @@ The packaging image compiles missing Ruby, Node, and Python runtimes itself, whi
 
 This version of the action needs pkgr images that carry their own compiler. If you pin `pkgr_version`, pin a pkgr commit that includes it.
 
+Use `@v1` if you pin an older pkgr commit or still target `ubuntu:20.04`, `el:8` or `sles:12`: those images have no compiler of their own, and `v1` runs one next to them.
+
 ## Usage
 
 ### Building Packages
@@ -35,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pkgr/action/package@v1
+      - uses: pkgr/action/package@v2
         id: package
         with:
           target: ${{ matrix.target }}
@@ -75,7 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pkgr/action/package@v1
+      - uses: pkgr/action/package@v2
         id: package
         with:
           target: ${{ matrix.target }}
@@ -88,7 +90,7 @@ jobs:
           path: ${{ steps.package.outputs.package_path }}
 
       - name: Publish
-        uses: pkgr/action/publish@v1
+        uses: pkgr/action/publish@v2
         with:
           target: ${{ matrix.target }}
           token: ${{ secrets.PACKAGER_PUBLISH_TOKEN }}
