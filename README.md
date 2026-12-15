@@ -2,7 +2,7 @@
 
 GitHub Action for packaging apps as DEB or RPM. Should be used as a replacement for [Packager.io](https://packager.io) hosted service.
 
-The packaging image compiles missing Ruby, Node, and Python runtimes itself, while it packages the application. The action caches those runtimes apart from the application build cache. No hosted `buildcurl.com` or `barebuild.com` compiler is required, and neither is host networking.
+The packaging image compiles missing Ruby, Node, and Python runtimes itself, while it packages the application. The action caches those runtimes apart from the application build cache. No hosted `buildcurl.com` or `barebuild.com` compiler is required. The packaging container shares the host network, so a build can reach the job's service containers on `127.0.0.1`.
 
 This version of the action needs pkgr images that carry their own compiler. If you pin `pkgr_version`, pin a pkgr commit that includes it.
 
