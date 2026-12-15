@@ -144,6 +144,9 @@ async function run() {
       'run',
       '--rm',
       '--platform', 'linux/amd64',
+      // Builds reach the job's service containers (a database for asset
+      // precompilation, for instance) on 127.0.0.1, as they always have.
+      '--network', 'host',
       '-v', `${path.resolve(appPath)}:/pkgr/app`,
       '-v', `${appCachePath}:/pkgr/cache`,
       '-v', `${toolchainCachePath}:/pkgr/toolchains`,
